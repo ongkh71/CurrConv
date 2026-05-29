@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"/>
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)"/>
+<title>SGD Converter</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html{height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  body{
+    min-height:100%;
+    font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+    background:#f5f5f7;color:#1c1c1e;font-size:16px;
+  }
+  .app{
+    max-width:430px;margin:0 auto;
+    padding:16px 16px 48px;
+    padding-top:max(16px,env(safe-area-inset-top));
+    padding-bottom:max(48px,env(safe-area-inset-bottom));
+  }
+
+  /* Header */
+  .hdr{margin-bottom:14px;padding-top:4px;}
+  .hdr h1{font-size:24px;font-weight:700;letter-spacing:-0.5px;color:#1c1c1e;}
+  .hdr p{font-size:13px;color:#8e8e93;margin-top:2px;}
+
+  /* Badge */
+  .badge{display:inline-flex;align-items:center;gap:7px;border-radius:20px;padding:6px 14px;font-size:13px;font-weight:500;margin-bottom:16px;transition:all 0.3s;}
+  .badge.live{background:#d1fae5;color:#065f46;}
+  .badge.loading{background:#f0f0f5;color:#636366;}
+  .badge.error{background:#fee2e2;color:#991b1b;}
+  .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .dot.live{background:#10b981;}
+  .dot.loading{background:#8e8e93;animation:blink 1.2s ease-in-out infinite;}
+  .dot.error{background:#ef4444;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.25;}}
+
+  /* Labels */
+  .lbl{display:block;font-size:13px;color:#8e8e93;font-weight:500;margin-bottom:7px;}
+
+  /* Input card */
+  .in-card{background:#fff;border:1.5px solid #e5e5ea;border-radius:20px;padding:16px;margin-bottom:12px;transition:border-color 0.2s,box-shadow 0.2s;}
+  .in-card.focused{border-color:#007AFF;box-shadow:0 0 0 4px rgba(0,122,255,0.1);}
+  .cur-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+  .flag-wrap{width:46px;height:46px;border-radius:50%;background:#f0f0f5;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;line-height:1;}
+  .cur-info .name{font-size:15px;font-weight:600;color:#1c1c1e;}
+  .cur-info .code{font-size:12px;color:#8e8e93;margin-top:2px;}
+  .amt{width:100%;border:none;outline:none;font-size:38px;font-weight:700;color:#1c1c1e;background:transparent;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;-webkit-appearance:none;appearance:none;min-height:50px;line-height:1.1;caret-color:#007AFF;}
+  .amt::placeholder{color:#c7c7cc;}
+  .amt::-webkit-inner-spin-button,.amt::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+  .amt[type=number]{-moz-appearance:textfield;}
+
+  /* Swap */
+  .swap-wrap{display:flex;justify-content:center;margin:-4px 0;position:relative;z-index:5;}
+  .swap-btn{width:50px;height:50px;border-radius:50%;border:1.5px solid #e5e5ea;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;color:#636366;-webkit-appearance:none;appearance:none;transition:transform 0.15s,background 0.12s;-webkit-user-select:none;user-select:none;}
+  .swap-btn:active{background:#f0f0f5;transform:scale(0.9) rotate(180deg);}
+
+  /* Result card */
+  .res-card{background:#f0f0f5;border-radius:20px;padding:16px;margin-bottom:14px;}
+  .res-flag{font-size:30px;margin-bottom:6px;line-height:1;}
+  .res-amount{font-size:42px;font-weight:700;color:#007AFF;line-height:1.1;word-break:break-all;min-height:52px;}
+  .rate-hint{font-size:12px;color:#8e8e93;margin-top:8px;}
+
+  /* ── Rate Override Panel ─────────────────────────────────── */
+  .rate-override{
+    background:#fff;
+    border:1.5px solid #e5e5ea;
+    border-radius:16px;
+    overflow:hidden;
+    margin-bottom:14px;
+  }
+  /* Accordion toggle row */
+  .rate-toggle{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;
+    cursor:pointer;
+    -webkit-user-select:none;user-select:none;
+    gap:10px;
+  }
+  .rate-toggle-left{display:flex;align-items:center;gap:10px;}
+  .rate-toggle-icon{font-size:18px;line-height:1;}
+  .rate-toggle-text{font-size:14px;font-weight:600;color:#1c1c1e;}
+  .rate-toggle-sub{font-size:12px;color:#8e8e93;margin-top:1px;}
+  .rate-chevron{font-size:13px;color:#8e8e93;transition:transform 0.25s;flex-shrink:0;}
+  .rate-chevron.open{transform:rotate(180deg);}
+
+  /* Accordion body */
+  .rate-body{
+    display:none;
+    border-top:1px solid #f0f0f5;
+    padding:14px 16px 16px;
+  }
+  .rate-body.open{display:block;}
+
+  /* Custom rate row */
+  .rate-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .rate-cur-label{
+    display:flex;align-items:center;gap:6px;
+    font-size:14px;font-weight:600;color:#1c1c1e;
+    min-width:80px;flex-shrink:0;
+  }
+  .rate-cur-label span{font-size:16px;line-height:1;}
+  .rate-input-wrap{flex:1;position:relative;}
+  .rate-input{
+    width:100%;height:44px;
+    border:1.5px solid #e5e5ea;border-radius:12px;
+    padding:0 44px 0 12px;
+    font-size:16px;font-weight:500;
+    color:#1c1c1e;background:#f5f5f7;
+    font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+    -webkit-appearance:none;appearance:none;
+    outline:none;
+    -moz-appearance:textfield;
+  }
+  .rate-input::-webkit-inner-spin-button,.rate-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+  .rate-input:focus{border-color:#007AFF;background:#fff;}
+  .rate-input.overridden{border-color:#FF9500;background:#fff9f0;}
+  .rate-reset{
+    position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    width:28px;height:28px;border-radius:50%;
+    background:#e5e5ea;border:none;cursor:pointer;
+    font-size:13px;color:#636366;
+    display:flex;align-items:center;justify-content:center;
+    -webkit-appearance:none;appearance:none;
+    opacity:0;transition:opacity 0.15s;
+    pointer-events:none;
+  }
+  .rate-reset.visible{opacity:1;pointer-events:auto;}
+  .rate-reset:active{background:#d0d0d5;}
+
+  /* Override badge pill on result card */
+  .override-pill{
+    display:inline-flex;align-items:center;gap:5px;
+    background:#FFF3E0;color:#E65100;
+    border-radius:10px;padding:3px 9px;
+    font-size:11px;font-weight:500;
+    margin-top:6px;
+  }
+  .override-pill.hidden{display:none;}
+
+  /* Reset all overrides button */
+  .reset-all-btn{
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    width:100%;height:40px;margin-top:4px;
+    border:1.5px solid #FF9500;border-radius:12px;
+    background:transparent;font-size:13px;font-weight:500;color:#FF9500;
+    cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+    -webkit-appearance:none;appearance:none;
+    -webkit-user-select:none;user-select:none;
+  }
+  .reset-all-btn:active{background:#FFF3E0;}
+  .reset-all-btn.hidden{display:none;}
+
+  /* Divider */
+  .divider{border:none;border-top:1px solid #e5e5ea;margin:16px 0;}
+
+  /* Chips */
+  .sec-lbl{display:block;font-size:13px;color:#8e8e93;font-weight:500;margin-bottom:10px;}
+  .chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+  .chip{display:flex;align-items:center;gap:10px;padding:14px 12px;border:1.5px solid #e5e5ea;border-radius:16px;cursor:pointer;background:#fff;min-height:62px;-webkit-user-select:none;user-select:none;transition:background 0.1s,border-color 0.1s;position:relative;}
+  .chip:active{background:#f5f5f7;}
+  .chip.sel{border-color:#007AFF;background:#e8f0ff;}
+  .chip.sel .chip-code{color:#007AFF;}
+  .chip.custom-rate::after{content:"✏️";position:absolute;top:6px;right:8px;font-size:10px;}
+  .chip-flag{font-size:20px;flex-shrink:0;line-height:1;}
+  .chip-code{font-size:14px;font-weight:600;color:#1c1c1e;}
+  .chip-name{font-size:11px;color:#8e8e93;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;}
+
+  /* Dropdown */
+  .more-wrap{position:relative;margin-bottom:12px;}
+  .more-wrap::after{content:"▾";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:14px;color:#8e8e93;pointer-events:none;}
+  .more-select{width:100%;height:54px;border:1.5px solid #e5e5ea;border-radius:16px;padding:0 44px 0 16px;font-size:16px;color:#1c1c1e;background:#fff;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;-webkit-appearance:none;appearance:none;cursor:pointer;-webkit-border-radius:16px;}
+
+  /* Refresh */
+  .refresh-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border:1.5px solid #e5e5ea;border-radius:16px;background:#fff;font-size:15px;font-weight:500;color:#636366;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;-webkit-appearance:none;appearance:none;transition:background 0.12s;-webkit-user-select:none;user-select:none;}
+  .refresh-btn:active{background:#f0f0f5;}
+
+  .disclaimer{font-size:11px;color:#aeaeb2;text-align:center;margin-top:20px;line-height:1.65;}
+
+  /* ── Dark mode ── */
+  @media(prefers-color-scheme:dark){
+    body{background:#1c1c1e;color:#f2f2f7;}
+    .hdr h1{color:#f2f2f7;}
+    .hdr p,.lbl,.sec-lbl{color:#636366;}
+    .badge.live{background:#064e3b;color:#6ee7b7;}
+    .badge.loading{background:#2c2c2e;color:#8e8e93;}
+    .badge.error{background:#450a0a;color:#fca5a5;}
+    .in-card{background:#2c2c2e;border-color:#3a3a3c;}
+    .in-card.focused{border-color:#0a84ff;box-shadow:0 0 0 4px rgba(10,132,255,0.18);}
+    .flag-wrap{background:#3a3a3c;}
+    .cur-info .name{color:#f2f2f7;}
+    .cur-info .code{color:#636366;}
+    .amt{color:#f2f2f7;caret-color:#0a84ff;}
+    .amt::placeholder{color:#48484a;}
+    .swap-btn{background:#2c2c2e;border-color:#3a3a3c;color:#aeaeb2;}
+    .swap-btn:active{background:#3a3a3c;}
+    .res-card{background:#2c2c2e;}
+    .res-amount{color:#0a84ff;}
+    .rate-hint{color:#636366;}
+    .divider{border-color:#3a3a3c;}
+    .rate-override{background:#2c2c2e;border-color:#3a3a3c;}
+    .rate-body{border-top-color:#3a3a3c;}
+    .rate-toggle-text{color:#f2f2f7;}
+    .rate-toggle-sub{color:#636366;}
+    .rate-input{background:#3a3a3c;border-color:#48484a;color:#f2f2f7;}
+    .rate-input:focus{border-color:#0a84ff;background:#2c2c2e;}
+    .rate-input.overridden{border-color:#FF9500;background:#2d1f00;}
+    .rate-reset{background:#48484a;color:#aeaeb2;}
+    .rate-reset:active{background:#636366;}
+    .chip{background:#2c2c2e;border-color:#3a3a3c;}
+    .chip:active{background:#3a3a3c;}
+    .chip.sel{border-color:#0a84ff;background:#1a2d4a;}
+    .chip.sel .chip-code{color:#0a84ff;}
+    .chip-code{color:#f2f2f7;}
+    .chip-name{color:#636366;}
+    .more-wrap::after{color:#636366;}
+    .more-select{background:#2c2c2e;border-color:#3a3a3c;color:#f2f2f7;}
+    .refresh-btn{background:#2c2c2e;border-color:#3a3a3c;color:#aeaeb2;}
+    .refresh-btn:active{background:#3a3a3c;}
+    .disclaimer{color:#48484a;}
+    .override-pill{background:#2d1f00;color:#FFB74D;}
+    .reset-all-btn{border-color:#FF9500;color:#FF9500;}
+    .reset-all-btn:active{background:#2d1f00;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="hdr">
+    <h1>Currency Converter</h1>
+    <p>SGD · Singapore Dollar</p>
+  </div>
+
+  <!-- Live rate badge -->
+  <div class="badge loading" id="badge">
+    <span class="dot loading" id="dot"></span>
+    <span id="badge-txt">Fetching live rates…</span>
+  </div>
+
+  <!-- Amount input -->
+  <span class="lbl" id="from-lbl">You have (SGD)</span>
+  <div class="in-card" id="in-card">
+    <div class="cur-row">
+      <div class="flag-wrap" id="from-flag">🇸🇬</div>
+      <div class="cur-info">
+        <div class="name" id="from-name">Singapore Dollar</div>
+        <div class="code" id="from-code">SGD</div>
+      </div>
+    </div>
+    <input class="amt" id="amount" type="number" inputmode="decimal" pattern="[0-9]*" placeholder="0.00" min="0" step="any" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+  </div>
+
+  <!-- Swap -->
+  <div class="swap-wrap">
+    <button class="swap-btn" id="swap-btn" type="button">⇅</button>
+  </div>
+
+  <!-- Result -->
+  <div class="res-card">
+    <div class="lbl">You get (<span id="res-code">USD</span>)</div>
+    <div class="res-flag" id="res-flag">🇺🇸</div>
+    <div class="res-amount" id="res-amount">—</div>
+    <div class="rate-hint" id="rate-hint">Loading rates…</div>
+    <div class="override-pill hidden" id="override-pill">✏️ Using custom rate</div>
+  </div>
+
+  <!-- ── Rate Override Accordion ── -->
+  <div class="rate-override" id="rate-override-panel">
+    <div class="rate-toggle" id="rate-toggle">
+      <div class="rate-toggle-left">
+        <span class="rate-toggle-icon">✏️</span>
+        <div>
+          <div class="rate-toggle-text">Adjust exchange rate</div>
+          <div class="rate-toggle-sub" id="toggle-sub">Tap to set a custom rate</div>
+        </div>
+      </div>
+      <span class="rate-chevron" id="rate-chevron">▼</span>
+    </div>
+    <div class="rate-body" id="rate-body">
+      <div id="rate-fields">
+        <!-- Populated by JS -->
+      </div>
+      <button class="reset-all-btn hidden" id="reset-all-btn" type="button">↺  Reset all to live rates</button>
+    </div>
+  </div>
+
+  <hr class="divider"/>
+  <span class="sec-lbl">Select foreign currency</span>
+  <div class="chip-grid" id="chip-grid"></div>
+
+  <div class="more-wrap">
+    <select class="more-select" id="more-select">
+      <option value="">More currencies…</option>
+    </select>
+  </div>
+
+  <button class="refresh-btn" id="refresh-btn" type="button">↻ &nbsp;Refresh live rates</button>
+
+  <p class="disclaimer">
+    Live mid-market rates via open.er-api.com · Updated daily<br/>
+    Actual bank &amp; money changer rates may differ
+  </p>
+</div>
+
+<script>
+var META = {
+  USD:{flag:"🇺🇸",name:"US Dollar"},
+  EUR:{flag:"🇪🇺",name:"Euro"},
+  GBP:{flag:"🇬🇧",name:"Brit Pound"},
+  JPY:{flag:"🇯🇵",name:"Japanese Yen"},
+  AUD:{flag:"🇦🇺",name:"Aus Dollar"},
+  MYR:{flag:"🇲🇾",name:"Malaysian Ringgit"},
+  CNY:{flag:"🇨🇳",name:"Chinese Yuan"},
+  HKD:{flag:"🇭🇰",name:"HK Dollar"},
+  THB:{flag:"🇹🇭",name:"Thai Baht"},
+  KRW:{flag:"🇰🇷",name:"Korean Won"},
+  INR:{flag:"🇮🇳",name:"Indian Rupee"},
+  IDR:{flag:"🇮🇩",name:"Indonesian Rupiah"},
+  PHP:{flag:"🇵🇭",name:"Philippine Peso"},
+  CAD:{flag:"🇨🇦",name:"Canadian Dollar"},
+  CHF:{flag:"🇨🇭",name:"Swiss Franc"},
+  NZD:{flag:"🇳🇿",name:"NZ Dollar"},
+  AED:{flag:"🇦🇪",name:"UAE Dirham"},
+  SAR:{flag:"🇸🇦",name:"Saudi Riyal"},
+  BND:{flag:"🇧🇳",name:"Brunei Dollar"},
+  VND:{flag:"🇻🇳",name:"Vietnamese Dong"},
+  TWD:{flag:"🇹🇼",name:"Taiwan Dollar"},
+  PKR:{flag:"🇵🇰",name:"Pakistani Rupee"},
+  BDT:{flag:"🇧🇩",name:"Bangladeshi Taka"},
+  ZAR:{flag:"🇿🇦",name:"S. African Rand"},
+  SEK:{flag:"🇸🇪",name:"Swedish Krona"}
+};
+var FEATURED = ["USD","EUR","GBP","JPY","AUD","MYR","CNY","HKD"];
+var BIG      = ["JPY","KRW","IDR","VND","PKR","BDT"];
+var FALLBACK = {
+  USD:0.7834,EUR:0.6703,GBP:0.5805,JPY:124.99,
+  AUD:1.0964,MYR:3.1051,CNY:5.3533,HKD:6.1362,
+  THB:25.80,KRW:1076.0,INR:73.62,IDR:12820.0,
+  PHP:44.20,CAD:1.0716,CHF:0.6153,NZD:1.3342,
+  AED:2.877,SAR:2.938,BND:1.000,VND:19910.0,
+  TWD:24.80,PKR:218.5,BDT:86.2,ZAR:14.30,SEK:7.26
+};
+
+var selected  = "USD";
+var swapped   = false;
+var RATES     = {};       // live rates from API
+var OVERRIDES = {};       // user-set custom rates
+var accordionOpen = false;
+
+// ─── Effective rate: override wins over live ──────────────────────────────────
+function effectiveRate(code){
+  return (OVERRIDES[code] !== undefined) ? OVERRIDES[code] : RATES[code];
+}
+
+function hasOverride(code){
+  return OVERRIDES[code] !== undefined;
+}
+
+function anyOverride(){
+  return Object.keys(OVERRIDES).length > 0;
+}
+
+// ─── Badge ────────────────────────────────────────────────────────────────────
+function setBadge(state,text){
+  var b=document.getElementById("badge");
+  var d=document.getElementById("dot");
+  b.className="badge "+state;
+  d.className="dot "+state;
+  document.getElementById("badge-txt").textContent=text;
+}
+
+// ─── Fetch rates ──────────────────────────────────────────────────────────────
+function fetchRates(manual){
+  setBadge("loading", manual?"Refreshing…":"Fetching live rates…");
+  var xhr=new XMLHttpRequest();
+  xhr.open("GET","https://open.er-api.com/v6/latest/SGD",true);
+  xhr.timeout=10000;
+  xhr.onload=function(){
+    if(xhr.status===200){
+      try{
+        var data=JSON.parse(xhr.responseText);
+        if(data.result==="success"&&data.rates){
+          RATES=data.rates;
+          var d=new Date(data.time_last_update_utc);
+          var ts=d.toLocaleDateString("en-SG",{day:"numeric",month:"short",year:"numeric"});
+          setBadge("live","Live · "+ts);
+          refreshAll();
+          return;
+        }
+      }catch(e){}
+    }
+    useFallback();
+  };
+  xhr.onerror=useFallback;
+  xhr.ontimeout=useFallback;
+  xhr.send();
+}
+
+function useFallback(){
+  if(Object.keys(RATES).length===0){
+    RATES=FALLBACK;
+    setBadge("error","Offline · Apr 2026 rates");
+  }else{
+    setBadge("error","Refresh failed · previous rates shown");
+  }
+  refreshAll();
+}
+
+function refreshAll(){
+  buildChips();
+  buildDropdown();
+  buildRateFields();
+  convert();
+}
+
+// ─── Build chips ──────────────────────────────────────────────────────────────
+function buildChips(){
+  var grid=document.getElementById("chip-grid");
+  grid.innerHTML="";
+  for(var i=0;i<FEATURED.length;i++){
+    var code=FEATURED[i];
+    if(!META[code]) continue;
+    var m=META[code];
+    var chip=document.createElement("div");
+    chip.className="chip"+(code===selected?" sel":"")+(hasOverride(code)?" custom-rate":"");
+    chip.setAttribute("data-code",code);
+    chip.innerHTML='<span class="chip-flag">'+m.flag+'</span><div><div class="chip-code">'+code+'</div><div class="chip-name">'+m.name+'</div></div>';
+    chip.addEventListener("touchend",chipTap,{passive:true});
+    chip.addEventListener("click",chipTap);
+    grid.appendChild(chip);
+  }
+}
+
+function chipTap(e){
+  e.preventDefault?e.preventDefault():(e.returnValue=false);
+  selectCurrency(e.currentTarget.getAttribute("data-code"));
+}
+
+// ─── Build dropdown ───────────────────────────────────────────────────────────
+function buildDropdown(){
+  var sel=document.getElementById("more-select");
+  while(sel.options.length>1){sel.remove(1);}
+  var codes=Object.keys(META).filter(function(c){
+    return FEATURED.indexOf(c)===-1&&RATES[c];
+  });
+  for(var i=0;i<codes.length;i++){
+    var code=codes[i];
+    var opt=document.createElement("option");
+    opt.value=code;
+    opt.textContent=META[code].flag+" "+code+" – "+META[code].name;
+    sel.appendChild(opt);
+  }
+}
+
+// ─── Build rate override fields ───────────────────────────────────────────────
+function buildRateFields(){
+  var container=document.getElementById("rate-fields");
+  container.innerHTML="";
+
+  // Show fields for selected currency + all featured currencies
+  var fieldCodes=[selected];
+  FEATURED.forEach(function(c){ if(fieldCodes.indexOf(c)===-1) fieldCodes.push(c); });
+  // Also add any other currencies that have overrides
+  Object.keys(OVERRIDES).forEach(function(c){ if(fieldCodes.indexOf(c)===-1) fieldCodes.push(c); });
+
+  fieldCodes.forEach(function(code){
+    if(!META[code]||!RATES[code]) return;
+    var m=META[code];
+    var liveRate=RATES[code];
+    var isOverridden=hasOverride(code);
+    var currentVal=isOverridden?OVERRIDES[code]:liveRate;
+
+    var row=document.createElement("div");
+    row.className="rate-row";
+
+    var label=document.createElement("div");
+    label.className="rate-cur-label";
+    label.innerHTML='<span>'+m.flag+'</span> '+code;
+
+    var inputWrap=document.createElement("div");
+    inputWrap.className="rate-input-wrap";
+
+    var inp=document.createElement("input");
+    inp.type="number";
+    inp.inputMode="decimal";
+    inp.className="rate-input"+(isOverridden?" overridden":"");
+    inp.value=currentVal.toFixed(BIG.indexOf(code)!==-1?2:4);
+    inp.step="any";
+    inp.min="0";
+    inp.setAttribute("data-code",code);
+    inp.setAttribute("data-live",liveRate);
+    inp.autocomplete="off";
+    inp.autocorrect="off";
+    inp.spellcheck=false;
+    inp.placeholder=liveRate.toFixed(BIG.indexOf(code)!==-1?2:4);
+
+    var resetBtn=document.createElement("button");
+    resetBtn.type="button";
+    resetBtn.className="rate-reset"+(isOverridden?" visible":"");
+    resetBtn.textContent="✕";
+    resetBtn.setAttribute("data-code",code);
+    resetBtn.title="Reset to live rate";
+
+    // Events — input change
+    inp.addEventListener("input",function(e){
+      var c=e.target.getAttribute("data-code");
+      var live=parseFloat(e.target.getAttribute("data-live"));
+      var val=parseFloat(e.target.value);
+      var resetB=e.target.parentNode.querySelector(".rate-reset");
+      if(!isNaN(val)&&val>0&&Math.abs(val-live)>0.00001){
+        OVERRIDES[c]=val;
+        e.target.classList.add("overridden");
+        resetB.classList.add("visible");
+      }else if(!isNaN(val)&&val>0){
+        delete OVERRIDES[c];
+        e.target.classList.remove("overridden");
+        resetB.classList.remove("visible");
+      }
+      updateOverrideUI();
+      convert();
+    });
+    inp.addEventListener("focus",function(){ inp.select&&inp.select(); });
+
+    // Reset single
+    var rfired=false;
+    resetBtn.addEventListener("touchend",function(e){
+      e.preventDefault();rfired=true;
+      resetSingle(resetBtn.getAttribute("data-code"));
+    },{passive:false});
+    resetBtn.addEventListener("click",function(){
+      if(rfired){rfired=false;return;}
+      resetSingle(resetBtn.getAttribute("data-code"));
+    });
+
+    inputWrap.appendChild(inp);
+    inputWrap.appendChild(resetBtn);
+    row.appendChild(label);
+    row.appendChild(inputWrap);
+    container.appendChild(row);
+  });
+
+  updateOverrideUI();
+}
+
+function resetSingle(code){
+  delete OVERRIDES[code];
+  buildRateFields();
+  buildChips();
+  updateOverrideUI();
+  convert();
+}
+
+function updateOverrideUI(){
+  var any=anyOverride();
+  var pill=document.getElementById("override-pill");
+  var resetAll=document.getElementById("reset-all-btn");
+  var sub=document.getElementById("toggle-sub");
+
+  if(any){
+    pill.classList.remove("hidden");
+    resetAll.classList.remove("hidden");
+    sub.textContent="Custom rate active for "+Object.keys(OVERRIDES).join(", ");
+  }else{
+    pill.classList.add("hidden");
+    resetAll.classList.add("hidden");
+    sub.textContent="Tap to set a custom rate";
+  }
+  buildChips();
+}
+
+// ─── Accordion ────────────────────────────────────────────────────────────────
+function toggleAccordion(){
+  accordionOpen=!accordionOpen;
+  var body=document.getElementById("rate-body");
+  var chevron=document.getElementById("rate-chevron");
+  if(accordionOpen){
+    body.classList.add("open");
+    chevron.classList.add("open");
+    buildRateFields();
+  }else{
+    body.classList.remove("open");
+    chevron.classList.remove("open");
+  }
+}
+
+// ─── Select currency ──────────────────────────────────────────────────────────
+function selectCurrency(code){
+  if(!code) return;
+  selected=code;
+  document.getElementById("more-select").value="";
+  buildChips();
+  syncInputCard();
+  if(accordionOpen) buildRateFields();
+  convert();
+}
+
+// ─── Format ───────────────────────────────────────────────────────────────────
+function fmt(val,code){
+  if(BIG.indexOf(code)!==-1) return Math.round(val).toLocaleString("en-SG");
+  return val.toFixed(2);
+}
+
+// ─── Convert ─────────────────────────────────────────────────────────────────
+function convert(){
+  var raw=parseFloat(document.getElementById("amount").value);
+  var m=META[selected]||{flag:"",name:selected};
+  var rate=effectiveRate(selected);
+  var resCode=swapped?"SGD":selected;
+  var resFlag=swapped?"🇸🇬":m.flag;
+
+  document.getElementById("res-code").textContent=resCode;
+  document.getElementById("res-flag").textContent=resFlag;
+
+  if(!rate){
+    document.getElementById("res-amount").textContent="—";
+    document.getElementById("rate-hint").textContent="Rate unavailable";
+    return;
+  }
+
+  var fwd=(1/rate).toFixed(4);
+  var rev=rate.toFixed(4);
+
+  if(isNaN(raw)||raw<=0){
+    document.getElementById("res-amount").textContent="—";
+    document.getElementById("rate-hint").textContent=
+      swapped?"1 "+selected+" = "+fwd+" SGD":"1 SGD = "+rev+" "+selected;
+    return;
+  }
+
+  var out,hint;
+  if(!swapped){
+    out=raw*rate;
+    hint="1 SGD = "+rev+" "+selected;
+  }else{
+    out=raw/rate;
+    hint="1 "+selected+" = "+fwd+" SGD";
+  }
+  document.getElementById("res-amount").textContent=fmt(out,resCode);
+  document.getElementById("rate-hint").textContent=hint;
+}
+
+// ─── Sync input card to current state (swap + currency) ──────────────────────
+function syncInputCard(){
+  var m=META[selected]||{flag:"🏳",name:selected};
+  if(swapped){
+    document.getElementById("from-flag").textContent=m.flag;
+    document.getElementById("from-name").textContent=m.name;
+    document.getElementById("from-code").textContent=selected;
+    document.getElementById("from-lbl").textContent="You have ("+selected+")";
+  }else{
+    document.getElementById("from-flag").textContent="🇸🇬";
+    document.getElementById("from-name").textContent="Singapore Dollar";
+    document.getElementById("from-code").textContent="SGD";
+    document.getElementById("from-lbl").textContent="You have (SGD)";
+  }
+}
+
+// ─── Swap ─────────────────────────────────────────────────────────────────────
+function doSwap(){
+  swapped=!swapped;
+  syncInputCard();
+  convert();
+}
+
+// ─── Wire events ─────────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded",function(){
+
+  document.getElementById("amount").addEventListener("input",convert);
+
+  var card=document.getElementById("in-card");
+  document.getElementById("amount").addEventListener("focus",function(){card.classList.add("focused");});
+  document.getElementById("amount").addEventListener("blur",function(){card.classList.remove("focused");});
+
+  // Swap
+  var swapFired=false;
+  document.getElementById("swap-btn").addEventListener("touchend",function(e){
+    e.preventDefault();swapFired=true;doSwap();
+  },{passive:false});
+  document.getElementById("swap-btn").addEventListener("click",function(){
+    if(swapFired){swapFired=false;return;}doSwap();
+  });
+
+  // Dropdown
+  document.getElementById("more-select").addEventListener("change",function(){
+    selectCurrency(this.value);
+  });
+
+  // Accordion toggle
+  var togFired=false;
+  document.getElementById("rate-toggle").addEventListener("touchend",function(e){
+    e.preventDefault();togFired=true;toggleAccordion();
+  },{passive:false});
+  document.getElementById("rate-toggle").addEventListener("click",function(){
+    if(togFired){togFired=false;return;}toggleAccordion();
+  });
+
+  // Reset all
+  var raFired=false;
+  document.getElementById("reset-all-btn").addEventListener("touchend",function(e){
+    e.preventDefault();raFired=true;
+    OVERRIDES={};buildRateFields();buildChips();updateOverrideUI();convert();
+  },{passive:false});
+  document.getElementById("reset-all-btn").addEventListener("click",function(){
+    if(raFired){raFired=false;return;}
+    OVERRIDES={};buildRateFields();buildChips();updateOverrideUI();convert();
+  });
+
+  // Refresh
+  var refFired=false;
+  document.getElementById("refresh-btn").addEventListener("touchend",function(e){
+    e.preventDefault();refFired=true;fetchRates(true);
+  },{passive:false});
+  document.getElementById("refresh-btn").addEventListener("click",function(){
+    if(refFired){refFired=false;return;}fetchRates(true);
+  });
+
+  fetchRates(false);
+});
+</script>
+</body>
+</html>
